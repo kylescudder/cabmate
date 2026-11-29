@@ -1,14 +1,7 @@
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import {
-  createRootRouteWithContext,
-  HeadContent,
-  Outlet,
-  Scripts
-} from '@tanstack/react-router'
-import type { ReactNode } from 'react'
-import { Toaster } from '../components/ui/sonner'
-import { UnitsProvider } from '../lib/units'
+import { type QueryClient } from '@tanstack/react-query'
+import { createRootRouteWithContext } from '@tanstack/react-router'
 import '../globals.css'
+import { Root, Document } from '../views/RootLayout'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {
@@ -35,29 +28,3 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     )
   }
 )
-function Root() {
-  const { queryClient } = Route.useRouteContext()
-  return (
-    <>
-      <QueryClientProvider client={queryClient}>
-        <UnitsProvider>
-          <Outlet />
-        </UnitsProvider>
-      </QueryClientProvider>
-      <Toaster />
-    </>
-  )
-}
-function Document({ children }: { children: ReactNode }) {
-  return (
-    <html lang='en'>
-      <head>
-        <HeadContent />
-      </head>
-      <body className='min-h-screen'>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  )
-}
