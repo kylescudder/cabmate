@@ -15,9 +15,7 @@ test('sign-in page offers invite-only sign-in methods and no sign-up', async ({
     page.getByText('Sign in to Cabmate', { exact: true })
   ).toBeVisible()
   await expect(page.getByLabel('Email')).toBeVisible()
-  await expect(
-    page.getByRole('textbox', { name: 'Password', exact: true })
-  ).toBeVisible()
+  await expect(page.getByLabel('Password', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible()
   await expect(
     page.getByRole('link', { name: 'Continue with Email Code' })
