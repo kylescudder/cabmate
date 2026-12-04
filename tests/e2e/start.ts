@@ -1,6 +1,11 @@
 // Deliberate external-service boundary: only station state is a fixture. The
 // browser exercises the built app, its real adapter, auth guards and API routes.
 import { mkdirSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { hashPassword } from 'better-auth/crypto'
+import { connectOneShot } from '../../apps/web/server/db'
+import { authAccount, authUser } from '../../apps/web/server/schema'
 let mode = 'live'
 const controlToken = crypto.randomUUID()
 mkdirSync('.artifacts/companion-merge', { recursive: true })
@@ -43,6 +48,25 @@ const upstream = Bun.serve({
     })
   }
 })
+// A verified account outside AUTH_ALLOWED_EMAILS, as after access is removed.
+// e2e/run.ts supplies the address and a password generated for this run.
+const outsider = process.env.E2E_OUTSIDER_USERNAME
+if (outsider && process.env.E2E_OUTSIDER_PASSWORD) {
+  const { db, client } = connectOneShot(process.env.TEST_DATABASE_URL)
+  await db.delete(authUser).where(eq(authUser.email, outsider))
+  const id = randomUUID()
+  await db
+    .insert(authUser)
+    .values({ id, name: 'Former Driver', email: outsider, emailVerified: true })
+  await db.insert(authAccount).values({
+    id: randomUUID(),
+    accountId: id,
+    providerId: 'credential',
+    userId: id,
+    password: await hashPassword(process.env.E2E_OUTSIDER_PASSWORD)
+  })
+  await client.end()
+}
 const child = Bun.spawn([process.execPath, 'apps/web/server/index.ts'], {
   stdout: 'inherit',
   stderr: 'inherit',
