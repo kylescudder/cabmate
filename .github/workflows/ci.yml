@@ -30,6 +30,8 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: HUSKY=0 bun install --frozen-lockfile
+      - name: Check dependency advisories
+        run: bun audit --audit-level high
       - run: bun run format:check
       - run: bun run lint
       - run: bun run db:migrate
