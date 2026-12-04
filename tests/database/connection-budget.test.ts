@@ -60,6 +60,17 @@ async function eventually(
   }
 }
 
+// Postgres.js queries are lazy thenables that run only when awaited. Bun 1.4.2's
+// `expect(query).rejects` never settles for them, so the suite hung; awaiting the
+// query here works on every Bun version. A query that succeeds returns null, which
+// fails the caller's toMatchObject, so the assertion is no weaker.
+function refusal(query: PromiseLike<unknown>) {
+  return Promise.resolve(query).then(
+    () => null,
+    (error: unknown) => error
+  )
+}
+
 function command(file: string, env: Record<string, string | undefined> = {}) {
   const child = Bun.spawn([process.execPath, `apps/web/server/${file}`], {
     env: { ...process.env, ...env },
@@ -203,7 +214,7 @@ test('the real rollup and health CLI leave two operator slots; a ninth runtime c
     expect(total).toBe(8)
     // Postgres.js v4 retries 53300 until connect_timeout; the app's setting keeps it short.
     const refusedAt = performance.now()
-    await expect(excess`select 1`).rejects.toMatchObject({ code: '53300' })
+    expect(await refusal(excess`select 1`)).toMatchObject({ code: '53300' })
     expect(performance.now() - refusedAt).toBeLessThan(5000)
     // Health checks are HTTP clients; overlapping probes must reuse that same slot.
     const probes = await Promise.all(
@@ -259,12 +270,12 @@ test('owner/runtime limits and private migration metadata remain enforced', asyn
       rolcreaterole: false
     }
   ])
-  await expect(
-    sqlClient()`select * from drizzle.__drizzle_migrations`
-  ).rejects.toMatchObject({ code: '42501' })
-  await expect(
-    sqlClient()`create table budget_forbidden (id int)`
-  ).rejects.toMatchObject({ code: '42501' })
+  expect(
+    await refusal(sqlClient()`select * from drizzle.__drizzle_migrations`)
+  ).toMatchObject({ code: '42501' })
+  expect(
+    await refusal(sqlClient()`create table budget_forbidden (id int)`)
+  ).toMatchObject({ code: '42501' })
   const ownerClient = postgres(roleUrl(owner), { max: 1 })
   const excessOwner = postgres(roleUrl(owner), {
     max: 1,
@@ -274,7 +285,9 @@ test('owner/runtime limits and private migration metadata remain enforced', asyn
     await ownerClient`select 1`
     // Postgres.js v4 retries 53300 until connect_timeout; the app's setting keeps it short.
     const refusedAt = performance.now()
-    await expect(excessOwner`select 1`).rejects.toMatchObject({ code: '53300' })
+    expect(await refusal(excessOwner`select 1`)).toMatchObject({
+      code: '53300'
+    })
     expect(performance.now() - refusedAt).toBeLessThan(5000)
   } finally {
     await Promise.all([ownerClient.end(), excessOwner.end()])
