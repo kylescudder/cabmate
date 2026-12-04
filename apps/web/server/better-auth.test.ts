@@ -1,13 +1,14 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
+import { hashPassword } from 'better-auth/crypto'
 import sharp from 'sharp'
 import { connect } from './db'
 import { createApi } from './api'
 import { createCabmateAuth } from './auth-factory'
 import { betterAuthIdentity } from './better-auth'
 import { createAvatarHandler } from './profile-avatar'
-import { authUser, userProfile, users } from './schema'
+import { authAccount, authUser, userProfile, users } from './schema'
 
 // Runs against a migrated, disposable database (CI service container or `bun run db:up`).
 const { db, client } = connect(
@@ -283,6 +284,81 @@ describe('Better Auth sign-in', () => {
     expect(
       (await fixture.request('/passkey/generate-register-options')).status
     ).toBe(401)
+  })
+
+  test('sign-in is refused, without starting a session, for removed or unverified addresses', async () => {
+    const fixture = authFixture()
+    const password = 'Disposable Password123!'
+    async function credentialUser(email: string, emailVerified: boolean) {
+      const id = randomUUID()
+      await db
+        .insert(authUser)
+        .values({ id, name: 'Fixture', email, emailVerified })
+      await db.insert(authAccount).values({
+        id: randomUUID(),
+        accountId: id,
+        providerId: 'credential',
+        userId: id,
+        password: await hashPassword(password)
+      })
+      return id
+    }
+    const sessionsFor = async (userId: string) =>
+      (
+        await db.execute(
+          sql`select 1 from auth_session where user_id = ${userId}`
+        )
+      ).length
+    const removed = await credentialUser('removed@example.test', true)
+    const unverified = await credentialUser('second@example.com', false)
+    const driver = await credentialUser('driver@example.com', true)
+
+    // A wrong password still gets the ordinary answer, so the refusal below
+    // reveals nothing to someone who does not hold the credential.
+    expect(
+      (
+        await fixture.request('/sign-in/email', {
+          email: 'removed@example.test',
+          password: 'not-the-password'
+        })
+      ).status
+    ).toBe(401)
+    // Better Auth refuses unverified passwords itself ("Email not verified");
+    // the session hook is what stops the removed address.
+    for (const [email, userId, message] of [
+      ['removed@example.test', removed, 'This account does not have access.'],
+      ['second@example.com', unverified, 'Email not verified']
+    ] as const) {
+      await db.execute(sql`truncate auth_rate_limit`)
+      const refused = await fixture.request('/sign-in/email', {
+        email,
+        password
+      })
+      expect(refused.status).toBe(403)
+      expect((await refused.json()).message).toBe(message)
+      expect(mergeCookies(refused)).not.toContain('session_token')
+      expect(await sessionsFor(userId)).toBe(0)
+    }
+
+    // Removing an address revokes sign-in for an account that used to work.
+    await db.execute(sql`truncate auth_rate_limit`)
+    expect(
+      (
+        await fixture.request('/sign-in/email', {
+          email: 'driver@example.com',
+          password
+        })
+      ).status
+    ).toBe(200)
+    const revoked = await authFixture({
+      allowedEmails: ['second@example.com']
+    }).request('/sign-in/email', { email: 'driver@example.com', password })
+    expect(revoked.status).toBe(403)
+    expect((await revoked.json()).message).toBe(
+      'This account does not have access.'
+    )
+    expect(mergeCookies(revoked)).not.toContain('session_token')
+    expect(await sessionsFor(driver)).toBe(1)
   })
 
   test('wrong codes, expiry and cross-site requests are refused', async () => {

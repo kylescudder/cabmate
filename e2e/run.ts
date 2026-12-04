@@ -1,5 +1,6 @@
 // Run only against disposable local data; never read application DATABASE_URL.
 import { spawn, spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -99,7 +100,15 @@ try {
     ])
     url = `postgres://postgres@127.0.0.1:${port}/${database}`
   }
-  const env = { ...process.env, [variable]: url, DATABASE_URL: url }
+  const env = {
+    ...process.env,
+    [variable]: url,
+    DATABASE_URL: url,
+    // A verified account whose address is not on the allowlist, seeded by
+    // tests/e2e/start.ts with a password that exists only for this run.
+    E2E_OUTSIDER_USERNAME: 'former-driver@example.test',
+    E2E_OUTSIDER_PASSWORD: randomBytes(24).toString('base64url')
+  }
   run(['bun', 'run', 'db:migrate'], env)
   run(['bun', 'run', 'build'], env)
   child = spawn(
