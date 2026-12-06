@@ -68,8 +68,10 @@ const apiKey = randomBytes(24).toString('hex')
 let userId = ''
 
 // Stands in for the running game: the plugin rewrites the block every frame.
+// Started in beforeAll, once the file exists.
 let odometerKm = 5000
-const game = setInterval(() => {
+let game: ReturnType<typeof setInterval> | undefined
+function playGame() {
   odometerKm += 0.02
   const fd = openSync(shmPath, 'r+')
   writeSync(
@@ -88,7 +90,7 @@ const game = setInterval(() => {
     0
   )
   closeSync(fd)
-}, 200)
+}
 
 function agent(args: string[] = [], env: Record<string, string> = {}) {
   const child = Bun.spawn([process.execPath, agentEntry, ...args], {
@@ -166,6 +168,7 @@ beforeAll(async () => {
     .returning({ id: users.id })
   userId = user.id
   writeFileSync(shmPath, telemetryBlock({ odometerKm }))
+  game = setInterval(playGame, 200)
   mkdirSync(configDir, { recursive: true })
   serverUp()
   writeFileSync(

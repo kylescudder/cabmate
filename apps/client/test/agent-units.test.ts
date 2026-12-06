@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
 import {
   mkdtempSync,
+  readdirSync,
   openSync,
   rmSync,
   writeFileSync,
@@ -81,6 +82,31 @@ describe('pending batch queue', () => {
     expect(
       restarted.pending().map((p) => p.batch.payload.samples[0].odometerKm)
     ).toEqual([2])
+  })
+  test('a damaged queue file is set aside instead of blocking the queue', () => {
+    const dir = tempDir()
+    const queue = new BatchBuffer(dir)
+    writeFileSync(
+      join(dir, 'pending', '1-truncated.json'),
+      '{"apiKey":"key","pay'
+    )
+    writeFileSync(
+      join(dir, 'pending', '2-not-telemetry.json'),
+      JSON.stringify({ apiKey: 'key', payload: { anything: 'else' } })
+    )
+    queue.persist(batch(3))
+    expect(
+      queue.pending().map((p) => p.batch.payload.samples[0].odometerKm)
+    ).toEqual([3])
+    const files = readdirSync(join(dir, 'pending'))
+    expect(files).toHaveLength(3)
+    expect(files).toEqual(
+      expect.arrayContaining([
+        '1-truncated.json.invalid',
+        '2-not-telemetry.json.invalid',
+        expect.stringMatching(/^\d+-[a-z0-9]+\.json$/)
+      ])
+    )
   })
 })
 
