@@ -247,6 +247,21 @@ BUDGET_TEST_ADMIN_URL=postgres://cabmate_test_admin:disposable@127.0.0.1:55447/c
 docker rm -f cabmate-budget-YOUR_UNIQUE_SUFFIX
 ```
 
+Without Docker, a throwaway Homebrew PostgreSQL cluster works too (tested with
+17 in CI and 18.7 locally). Set `LC_ALL=C` for `initdb` and `pg_ctl`: when the
+shell sets no locale, PostgreSQL 18 refuses to start ("postmaster became
+multithreaded during startup").
+
+```bash
+dir=$(mktemp -d)
+LC_ALL=C initdb -D "$dir" -U postgres --auth=trust --locale=C -E UTF8
+LC_ALL=C pg_ctl -D "$dir" -l "$dir/log" -o "-h 127.0.0.1 -p 55447 -k ''" -w start
+createdb -h 127.0.0.1 -p 55447 -U postgres cabmate_test
+BUDGET_TEST_ADMIN_URL=postgres://postgres@127.0.0.1:55447/cabmate_test \
+  bun run test:db-budget
+pg_ctl -D "$dir" -m immediate -w stop && rm -rf "$dir"
+```
+
 The opt-in test requires a loopback admin URL and creates a UUID-named database,
 owner (limit 1) and non-superuser runtime role (limit 8). It runs real migrations,
 saturates the actual `sqlClient()` singleton, calls `startLive()`, checks HTTP
