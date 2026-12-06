@@ -8,6 +8,7 @@ import type {
 } from '@cabmate/shared'
 import { loadConfig } from './config.js'
 import { BatchBuffer, type PendingBatch } from './buffer.js'
+import { deliveryOutcome, type Delivery } from './delivery.js'
 import type { TelemetryMap } from './telemetry-map.js'
 import { decodeJob, decodeSample, decodeStatic } from './scs-layout.js'
 
@@ -120,9 +121,10 @@ function sample() {
   samples.push(decodeSample(buf, new Date().toISOString()))
 }
 
-async function postBatch(pending: PendingBatch): Promise<boolean> {
+async function postBatch(pending: PendingBatch): Promise<Delivery> {
+  let res: Response
   try {
-    const res = await fetch(config.ingestUrl, {
+    res = await fetch(config.ingestUrl, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -130,21 +132,24 @@ async function postBatch(pending: PendingBatch): Promise<boolean> {
       },
       body: JSON.stringify(pending.payload)
     })
-    if (!res.ok) {
-      console.error(`ingest failed: ${res.status} ${res.statusText}`)
-      return false
-    }
-    return true
   } catch (err) {
     console.error('ingest error:', (err as Error).message)
-    return false
+    return deliveryOutcome(null)
   }
+  const outcome = deliveryOutcome(res.status)
+  if (outcome === 'rejected')
+    console.error(
+      `dropping batch: server rejected it (${res.status} ${res.statusText}); check the apiKey in config.json`
+    )
+  else if (outcome === 'retry')
+    console.error(`ingest failed: ${res.status} ${res.statusText}`)
+  return outcome
 }
 
 async function flushPending() {
   for (const { id, batch } of buffer.pending()) {
-    if (await postBatch(batch)) buffer.clear(id)
-    else return
+    if ((await postBatch(batch)) === 'retry') return
+    buffer.clear(id)
   }
 }
 
@@ -159,7 +164,7 @@ async function flush() {
     samples: batch
   }
   const pending: PendingBatch = { apiKey: config.apiKey, payload }
-  if (!(await postBatch(pending))) {
+  if ((await postBatch(pending)) === 'retry') {
     buffer.persist(pending)
     return
   }
