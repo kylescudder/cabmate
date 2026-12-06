@@ -39,6 +39,26 @@ export default tseslint.config(
     }
   },
   {
+    // A focused, skipped or placeholder test hides missing coverage. Fix or
+    // delete the test instead.
+    files: [
+      'tests/**/*.ts',
+      'e2e/**/*.ts',
+      '**/*.test.ts',
+      'apps/client/process/**/*.ts'
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[property.name=/^(only|skip|todo|fixme|skipIf|todoIf)$/]',
+          message: 'Do not focus or skip tests; fix the test or remove it.'
+        }
+      ]
+    }
+  },
+  {
     files: ['**/*.tsx'],
     plugins: { 'react-refresh': reactRefresh },
     rules: {

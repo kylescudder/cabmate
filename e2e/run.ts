@@ -100,26 +100,43 @@ try {
     ])
     url = `postgres://postgres@127.0.0.1:${port}/${database}`
   }
+  const password = () => randomBytes(24).toString('base64url')
   const env = {
     ...process.env,
     [variable]: url,
     DATABASE_URL: url,
-    // A verified account whose address is not on the allowlist, seeded by
-    // tests/e2e/start.ts with a password that exists only for this run.
+    E2E_APP_PORT: String(await freePort()),
+    E2E_RADIO_PORT: String(await freePort()),
+    // Accounts seeded by tests/e2e/start.ts with passwords that exist only for
+    // this run: two invited drivers, and a verified account whose address is
+    // not on the allowlist (as after access is removed).
+    E2E_DRIVER_A_USERNAME: 'driver-a@example.test',
+    E2E_DRIVER_A_PASSWORD: password(),
+    E2E_DRIVER_B_USERNAME: 'driver-b@example.test',
+    E2E_DRIVER_B_PASSWORD: password(),
     E2E_OUTSIDER_USERNAME: 'former-driver@example.test',
-    E2E_OUTSIDER_PASSWORD: randomBytes(24).toString('base64url')
+    E2E_OUTSIDER_PASSWORD: password()
   }
   run(['bun', 'run', 'db:migrate'], env)
   run(['bun', 'run', 'build'], env)
-  child = spawn(
-    'bunx',
-    ['--no-install', 'playwright', 'test', ...process.argv.slice(2)],
-    { env, stdio: 'inherit' }
-  )
+  const filters = process.argv.slice(2)
+  child = spawn('bunx', ['--no-install', 'playwright', 'test', ...filters], {
+    env,
+    stdio: 'inherit'
+  })
   exitCode = await new Promise<number>((resolve, reject) => {
     child!.once('error', reject)
     child!.once('exit', (code) => resolve(code ?? 1))
   })
+  // A filtered run is a developer convenience; a full run must also prove that
+  // no test went missing, was skipped or needed a retry.
+  if (!filters.length) {
+    const check = spawnSync('bun', ['e2e/verify-results.ts'], {
+      env,
+      stdio: 'inherit'
+    })
+    if (check.status !== 0) exitCode ||= 1
+  }
 } finally {
   cleanup()
 }
