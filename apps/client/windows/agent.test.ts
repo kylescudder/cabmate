@@ -48,7 +48,7 @@ const server = Bun.serve({
 })
 
 // Holds the mapping open, like the running game, until the test stops it.
-let game: ReturnType<typeof Bun.spawn> | undefined
+let game: { kill(): void } | undefined
 async function startGame() {
   const fixture = join(work, 'block.bin')
   writeFileSync(
@@ -80,7 +80,7 @@ async function startGame() {
       'Start-Sleep -Seconds 600'
     ].join('\r\n')
   )
-  game = Bun.spawn(
+  const powershell = Bun.spawn(
     [
       'powershell',
       '-NoProfile',
@@ -92,7 +92,8 @@ async function startGame() {
     ],
     { stdout: 'pipe', stderr: 'inherit' }
   )
-  const reader = game.stdout.getReader()
+  game = powershell
+  const reader = powershell.stdout.getReader()
   const { value } = await reader.read()
   reader.releaseLock()
   expect(new TextDecoder().decode(value)).toContain('ready')
