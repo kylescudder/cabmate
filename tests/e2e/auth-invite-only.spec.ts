@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './support'
 
 // Signed-out journey: sign-in is invite-only, so the Better Auth endpoints must
 // answer the same way for every address and refuse off-site or cross-site use.
@@ -71,10 +72,6 @@ test('an address that is no longer invited cannot sign in, even with the right p
   browser,
   baseURL
 }, info) => {
-  test.skip(
-    !process.env.E2E_OUTSIDER_PASSWORD,
-    'Run through bun run test:e2e, which seeds the fixture account'
-  )
   const context = await browser.newContext({
     baseURL,
     viewport: info.project.use.viewport,
@@ -84,13 +81,7 @@ test('an address that is no longer invited cannot sign in, even with the right p
   try {
     const page = await context.newPage()
     await page.goto('/auth/sign-in?redirectTo=%2Fprofile')
-    await page
-      .getByLabel('Email', { exact: true })
-      .fill(process.env.E2E_OUTSIDER_USERNAME!)
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill(process.env.E2E_OUTSIDER_PASSWORD!)
-    await page.getByRole('button', { name: 'Sign In' }).click()
+    await signIn(page, 'outsider', '/auth/sign-in?redirectTo=%2Fprofile')
     await expect(
       page.getByText('This account does not have access.')
     ).toBeVisible()

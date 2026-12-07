@@ -91,11 +91,15 @@ export function AgentSetup({ userId, apiKey }: AgentSetupProps) {
       </a>
 
       <div>
-        <label className='mb-1 block text-xs tracking-wide text-slate-500 uppercase'>
+        <label
+          htmlFor='agent-api-key'
+          className='mb-1 block text-xs tracking-wide text-slate-500 uppercase'
+        >
           API key
         </label>
         <div className='flex gap-2'>
           <input
+            id='agent-api-key'
             type='text'
             readOnly
             value={reveal ? key : masked}

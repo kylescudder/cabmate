@@ -177,8 +177,18 @@ describe('Better Auth sign-in', () => {
     const profile = await fixture.call('/api/profile', cookie)
     expect(profile.status).toBe(200)
     const own = await profile.json()
-    expect(own.name).toMatch(/^driver-[0-9a-f-]{24}$/)
+    expect(own.name).toMatch(/^driver-[0-9a-f-]{22}[0-9a-f]$/)
     expect(own.display_name).toBe('Driver')
+    // The placeholder username is valid, so a new driver can change only their
+    // display name and save.
+    expect(
+      (
+        await fixture.call('/api/profile', cookie, {
+          method: 'PATCH',
+          body: JSON.stringify({ name: own.name, display_name: 'New Driver' })
+        })
+      ).status
+    ).toBe(200)
     expect(own.avatar_url).toBeNull()
     expect(own.api_key).toMatch(/^[A-Za-z0-9_-]{20,}$/)
     expect((await (await fixture.call('/api/profile', cookie)).json()).id).toBe(

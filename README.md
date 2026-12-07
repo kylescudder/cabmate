@@ -42,6 +42,17 @@ or `DATABASE_URL`, and **truncates it**), `bun run typecheck`, `bun run build`.
 `bun run dev` has no `/ws`, so the dashboard polls instead; use `bun run build`
 and `bun run start` to exercise the live socket.
 
+`bun run test:e2e` builds the app and runs the Playwright suite (desktop and
+mobile) against a throwaway PostgreSQL cluster (Homebrew `initdb`/`pg_ctl`) on
+free ports, with throwaway invited drivers signed in through the real sign-in
+page. Only RadioMax's station state is a fixture. A full run fails if any test
+fails, is skipped, needs a retry or goes missing (`e2e/verify-results.ts`).
+
+`bun run test:agent` runs the real telemetry agent process against the app's
+ingest handler and a migrated test database. The agent runs only on Windows or
+Linux, so this needs Linux (CI); on a Mac, `bun run test:agent:docker` runs it
+in a Linux container with its own throwaway PostgreSQL.
+
 `bun run test:db-budget` separately verifies the real query pool, LISTEN/reconnect,
 isolated health, one-shot work and the eight-slot runtime-role limit against
 disposable PostgreSQL. It requires an explicit `BUDGET_TEST_ADMIN_URL` and creates

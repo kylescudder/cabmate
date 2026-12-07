@@ -7,6 +7,11 @@ export default defineConfig({
   testDir: './tests',
   // One shared radio server: listener counts must not interleave.
   workers: 1,
+  forbidOnly: !!process.env.CI,
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: 'playwright-report', open: 'never' }]
+  ],
   use: { baseURL },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
