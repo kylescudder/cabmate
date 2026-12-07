@@ -40,6 +40,11 @@ jobs:
       - name: Compile ${{ matrix.file }}
         run: bun run --filter @cabmate/client ${{ matrix.script }}
 
+      # Never publish a Windows build that cannot read the game's shared memory.
+      - name: Test the compiled Windows agent
+        if: matrix.runner == 'windows-latest'
+        run: bun test apps/client/windows
+
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2

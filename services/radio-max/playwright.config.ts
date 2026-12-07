@@ -1,6 +1,17 @@
+import { execFileSync } from 'node:child_process'
 import { defineConfig } from '@playwright/test'
 
-const port = 8199
+// A free port, chosen once and inherited by the test workers through the
+// environment, so a parallel run or a stray local server never collides.
+process.env.RADIO_E2E_PORT ??= execFileSync(
+  process.execPath,
+  [
+    '-e',
+    "const s = require('node:net').createServer().listen(0, '127.0.0.1', () => { console.log(s.address().port); s.close() })"
+  ],
+  { encoding: 'utf8' }
+).trim()
+const port = Number(process.env.RADIO_E2E_PORT)
 const baseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({

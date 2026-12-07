@@ -52,6 +52,9 @@ fails, is skipped, needs a retry or goes missing (`e2e/verify-results.ts`).
 ingest handler and a migrated test database. The agent runs only on Windows or
 Linux, so this needs Linux (CI); on a Mac, `bun run test:agent:docker` runs it
 in a Linux container with its own throwaway PostgreSQL.
+`bun run test:agent:windows` (Windows only; CI and the release workflow run it)
+compiles `cabmate-agent.exe` and runs it against a real `Local\SCSTelemetry`
+file mapping.
 
 `bun run test:db-budget` separately verifies the real query pool, LISTEN/reconnect,
 isolated health, one-shot work and the eight-slot runtime-role limit against
