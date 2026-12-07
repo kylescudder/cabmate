@@ -17,6 +17,7 @@
     "test": "bun test apps/web/server && bun test apps/web/client && bun test apps/client/test",
     "test:agent": "bun test apps/client/process",
     "test:agent:docker": "bun apps/client/process/docker.ts",
+    "test:agent:windows": "bun run --filter @cabmate/client build:exe && bun test apps/client/windows",
     "test:db-budget": "bun test tests/database/connection-budget.test.ts",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
