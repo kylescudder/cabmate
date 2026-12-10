@@ -39,6 +39,9 @@ AGENT_API_KEY=<key> bun run simulate
 
 Checks: `bun run test` (needs a migrated database — uses `TEST_DATABASE_URL`
 or `DATABASE_URL`, and **truncates it**), `bun run typecheck`, `bun run build`.
+Every `bun test` suite runs through `scripts/bun-suite.ts`, which fails on any
+failed or skipped test, on fewer tests than the suite's minimum (raise it when
+adding tests) and on a test file that no suite or Playwright would ever run.
 `bun run dev` has no `/ws`, so the dashboard polls instead; use `bun run build`
 and `bun run start` to exercise the live socket.
 
