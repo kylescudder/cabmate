@@ -1,6 +1,7 @@
 import { type QueryClient } from '@tanstack/react-query'
 import { createRootRouteWithContext } from '@tanstack/react-router'
 import '../globals.css'
+import { NotFoundPage } from '../views/NotFoundPage'
 import { Root, Document } from '../views/RootLayout'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
@@ -20,7 +21,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     }),
     component: Root,
     shellComponent: Document,
-    notFoundComponent: () => <p className='p-8'>Page not found.</p>,
+    notFoundComponent: NotFoundPage,
     errorComponent: () => (
       <p role='alert' className='p-8'>
         Unable to load Cabmate. Please try again.
