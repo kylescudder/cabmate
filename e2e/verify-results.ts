@@ -3,7 +3,7 @@
 // runs once per Playwright project (desktop and mobile).
 import { readFile } from 'node:fs/promises'
 
-const MINIMUM_TESTS = 54
+const MINIMUM_TESTS = 56
 const file = '.artifacts/companion-merge/results.json'
 const { stats } = JSON.parse(await readFile(file, 'utf8')) as {
   stats: {
