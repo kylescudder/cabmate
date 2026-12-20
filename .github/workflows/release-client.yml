@@ -1,4 +1,4 @@
-name: Release client
+name: Release (client)
 
 # Builds apps/client into a single Windows .exe and a Linux (Proton) binary via
 # `bun build --compile` and attaches both to a GitHub Release. Triggered by pushing a tag like

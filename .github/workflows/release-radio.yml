@@ -1,6 +1,6 @@
 # Publishes a checked, attested broadcaster image when publishing is enabled. GitHub holds
 # only webhook/Access credentials, never shell access.
-name: Radio Release
+name: Release (radio)
 
 on:
   push:
