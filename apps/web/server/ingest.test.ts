@@ -118,6 +118,42 @@ describe('telemetry ingest', () => {
     expect(board[0]).toMatchObject({ name: 'mike', totalKm: 0.5 })
   })
 
+  test('refuses oversized, empty and out-of-range batches without storing anything', async () => {
+    // The body limit is checked before the payload is read or parsed.
+    const huge = JSON.stringify({ pad: 'x'.repeat(520_000) })
+    const tooLarge = await anonymous(
+      new Request('http://cabmate.test/api/ingest', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer key-mike',
+          'content-type': 'application/json',
+          'content-length': String(huge.length)
+        },
+        body: huge
+      })
+    )
+    expect(tooLarge.status).toBe(413)
+    const invalid = [
+      // An agent never sends more than 200 samples, or none.
+      payload(
+        randomUUID(),
+        Array.from({ length: 201 }, (_, i) => sample(i % 60, 1000 + i * 0.01))
+      ),
+      payload(randomUUID(), []),
+      // Damage is a 0–1 fraction.
+      payload(randomUUID(), [{ ...sample(0, 1000), truckDamage: 1.5 }]),
+      payload(randomUUID(), [{ ...sample(0, 1000), cargoDamage: -0.1 }]),
+      payload(randomUUID(), [{ ...sample(0, 1000), recordedAt: 'yesterday' }]),
+      { ...payload(randomUUID()), truck: { make: 'Volvo' } }
+    ]
+    for (const body of invalid)
+      expect((await post('key-mike', body)).status).toBe(400)
+    const [{ count }] = await db.execute<{ count: number }>(
+      sql`select count(*)::int count from telemetry`
+    )
+    expect(count).toBe(0)
+  })
+
   test('read endpoints require a signed-in user', async () => {
     expect(
       (await anonymous(new Request('http://cabmate.test/api/drivers'))).status

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type WebSocketRoute } from '@playwright/test'
 
 test('shows the live station from the WebSocket state feed', async ({
   page
@@ -65,4 +65,28 @@ test('serves health and fingerprinted assets with the expected caching', async (
   expect(scripts.length).toBeGreaterThanOrEqual(2)
   for (const cacheControl of scripts)
     expect(cacheControl).toContain('immutable')
+})
+
+test('an unknown station is not found and streams only answer GET and HEAD', async ({
+  request
+}) => {
+  expect((await request.get('/radio/no-such-station')).status()).toBe(404)
+  expect((await request.post('/radio/main', { data: '' })).status()).toBe(405)
+})
+
+test('the dashboard shows a dropped live feed and recovers by itself', async ({
+  page
+}) => {
+  // Network boundary only: the browser's socket is cut once; the server is real.
+  const feeds: WebSocketRoute[] = []
+  await page.routeWebSocket(/\/api\/ws$/, (feed) => {
+    feed.connectToServer()
+    feeds.push(feed)
+  })
+  await page.goto('/')
+  await expect(page.locator('#status')).toHaveText('live')
+  await feeds[0].close()
+  await expect(page.locator('#status')).toHaveText('reconnecting…')
+  await expect(page.locator('#status')).toHaveText('live')
+  expect(feeds.length).toBe(2)
 })

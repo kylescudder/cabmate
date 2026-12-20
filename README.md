@@ -39,8 +39,25 @@ AGENT_API_KEY=<key> bun run simulate
 
 Checks: `bun run test` (needs a migrated database — uses `TEST_DATABASE_URL`
 or `DATABASE_URL`, and **truncates it**), `bun run typecheck`, `bun run build`.
+Every `bun test` suite runs through `scripts/bun-suite.ts`, which fails on any
+failed or skipped test, on fewer tests than the suite's minimum (raise it when
+adding tests) and on a test file that no suite or Playwright would ever run.
 `bun run dev` has no `/ws`, so the dashboard polls instead; use `bun run build`
 and `bun run start` to exercise the live socket.
+
+`bun run test:e2e` builds the app and runs the Playwright suite (desktop and
+mobile) against a throwaway PostgreSQL cluster (Homebrew `initdb`/`pg_ctl`) on
+free ports, with throwaway invited drivers signed in through the real sign-in
+page. Only RadioMax's station state is a fixture. A full run fails if any test
+fails, is skipped, needs a retry or goes missing (`e2e/verify-results.ts`).
+
+`bun run test:agent` runs the real telemetry agent process against the app's
+ingest handler and a migrated test database. The agent runs only on Windows or
+Linux, so this needs Linux (CI); on a Mac, `bun run test:agent:docker` runs it
+in a Linux container with its own throwaway PostgreSQL.
+`bun run test:agent:windows` (Windows only; CI and the release workflow run it)
+compiles `cabmate-agent.exe` and runs it against a real `Local\SCSTelemetry`
+file mapping.
 
 `bun run test:db-budget` separately verifies the real query pool, LISTEN/reconnect,
 isolated health, one-shot work and the eight-slot runtime-role limit against

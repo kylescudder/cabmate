@@ -13,6 +13,7 @@ import {
   type SocketData
 } from '../../apps/web/server/live'
 import { healthResponse } from '../../apps/web/server/health'
+import { CONNECT_TIMEOUT_SECONDS } from '../../apps/web/server/connection'
 import { createApi } from '../../apps/web/server/api'
 import { users } from '../../apps/web/server/schema'
 
@@ -57,6 +58,17 @@ async function eventually(
       throw new Error('Database/socket condition was not reached')
     await Bun.sleep(20)
   }
+}
+
+// Postgres.js queries are lazy thenables that run only when awaited. Bun 1.4.2's
+// `expect(query).rejects` never settles for them, so the suite hung; awaiting the
+// query here works on every Bun version. A query that succeeds returns null, which
+// fails the caller's toMatchObject, so the assertion is no weaker.
+function refusal(query: PromiseLike<unknown>) {
+  return Promise.resolve(query).then(
+    () => null,
+    (error: unknown) => error
+  )
 }
 
 function command(file: string, env: Record<string, string | undefined> = {}) {
@@ -167,9 +179,15 @@ test('the real rollup and health CLI leave two operator slots; a ninth runtime c
     Array.from({ length: 3 }, () => sqlClient().reserve())
   )
   const operators = Array.from({ length: 2 }, () =>
-    postgres(roleUrl(runtime), { max: 1, connect_timeout: 2 })
+    postgres(roleUrl(runtime), {
+      max: 1,
+      connect_timeout: CONNECT_TIMEOUT_SECONDS
+    })
   )
-  const excess = postgres(roleUrl(runtime), { max: 1, connect_timeout: 2 })
+  const excess = postgres(roleUrl(runtime), {
+    max: 1,
+    connect_timeout: CONNECT_TIMEOUT_SECONDS
+  })
   // Keep the real one-shot process open at its existing serialization lock.
   await observer`select pg_advisory_lock(64229001)`
   const rollup = command('rollup.ts')
@@ -194,7 +212,10 @@ test('the real rollup and health CLI leave two operator slots; a ninth runtime c
     const [{ count: total }] =
       await admin`select count(*)::int count from pg_stat_activity where usename = ${runtime}`
     expect(total).toBe(8)
-    await expect(excess`select 1`).rejects.toMatchObject({ code: '53300' })
+    // Postgres.js v4 retries 53300 until connect_timeout; the app's setting keeps it short.
+    const refusedAt = performance.now()
+    expect(await refusal(excess`select 1`)).toMatchObject({ code: '53300' })
+    expect(performance.now() - refusedAt).toBeLessThan(5000)
     // Health checks are HTTP clients; overlapping probes must reuse that same slot.
     const probes = await Promise.all(
       Array.from(
@@ -249,21 +270,29 @@ test('owner/runtime limits and private migration metadata remain enforced', asyn
       rolcreaterole: false
     }
   ])
-  await expect(
-    sqlClient()`select * from drizzle.__drizzle_migrations`
-  ).rejects.toMatchObject({ code: '42501' })
-  await expect(
-    sqlClient()`create table budget_forbidden (id int)`
-  ).rejects.toMatchObject({ code: '42501' })
+  expect(
+    await refusal(sqlClient()`select * from drizzle.__drizzle_migrations`)
+  ).toMatchObject({ code: '42501' })
+  expect(
+    await refusal(sqlClient()`create table budget_forbidden (id int)`)
+  ).toMatchObject({ code: '42501' })
   const ownerClient = postgres(roleUrl(owner), { max: 1 })
-  const excessOwner = postgres(roleUrl(owner), { max: 1 })
+  const excessOwner = postgres(roleUrl(owner), {
+    max: 1,
+    connect_timeout: CONNECT_TIMEOUT_SECONDS
+  })
   try {
     await ownerClient`select 1`
-    await expect(excessOwner`select 1`).rejects.toMatchObject({ code: '53300' })
+    // Postgres.js v4 retries 53300 until connect_timeout; the app's setting keeps it short.
+    const refusedAt = performance.now()
+    expect(await refusal(excessOwner`select 1`)).toMatchObject({
+      code: '53300'
+    })
+    expect(performance.now() - refusedAt).toBeLessThan(5000)
   } finally {
     await Promise.all([ownerClient.end(), excessOwner.end()])
   }
-})
+}, 10_000)
 
 test('health returns 503 when runtime table access is unavailable, then recovers', async () => {
   const ownerClient = postgres(roleUrl(owner), { max: 1 })

@@ -33,7 +33,9 @@ export async function profile(db: Database, who: Identity) {
     .values({
       id,
       authUserId: who.id,
-      name: `driver-${id.slice(0, 24)}`,
+      // 23 characters of the UUID end on a hex digit; 24 would end on its
+      // hyphen, which the username rule refuses, blocking every profile save.
+      name: `driver-${id.slice(0, 23)}`,
       displayName: 'Driver',
       apiKey: newApiKey()
     })

@@ -200,7 +200,13 @@ queueing after an approved rollout. Batch ingestion, transactions, live sockets,
 rollup serialization, auth and RadioMax contracts remain intact.
 
 Query, health, one-shot and owner-migration clients use `idle_timeout: 20` and
-`connect_timeout: 10` (seconds). CLI clients close in `finally`. Owner migrations
+`connect_timeout: 2` (seconds, `CONNECT_TIMEOUT_SECONDS` in
+`apps/web/server/connection.ts`). Postgres.js v4 retries a connection the server
+refuses for exceeding the role limit (`53300`) until `connect_timeout` passes,
+where v3 failed at once. With 2 seconds a refused connection fails after about
+three seconds (measured 2.3–3.2 s; 10 seconds gave about 20 s), so requests that
+hit a full budget error quickly instead of piling up; `bun run test:db-budget`
+asserts it stays under five seconds. CLI clients close in `finally`. Owner migrations
 are max 1 on the separate `cabmate_owner` role; they do not consume runtime slots.
 The runtime role gets public-table DML only, with no migration-schema access or
 DDL. `healthcheck.ts` and deployment acceptance use HTTP and open no additional
@@ -239,6 +245,21 @@ bun install --frozen-lockfile
 BUDGET_TEST_ADMIN_URL=postgres://cabmate_test_admin:disposable@127.0.0.1:55447/cabmate_test \
   bun run test:db-budget
 docker rm -f cabmate-budget-YOUR_UNIQUE_SUFFIX
+```
+
+Without Docker, a throwaway Homebrew PostgreSQL cluster works too (tested with
+17 in CI and 18.7 locally). Set `LC_ALL=C` for `initdb` and `pg_ctl`: when the
+shell sets no locale, PostgreSQL 18 refuses to start ("postmaster became
+multithreaded during startup").
+
+```bash
+dir=$(mktemp -d)
+LC_ALL=C initdb -D "$dir" -U postgres --auth=trust --locale=C -E UTF8
+LC_ALL=C pg_ctl -D "$dir" -l "$dir/log" -o "-h 127.0.0.1 -p 55447 -k ''" -w start
+createdb -h 127.0.0.1 -p 55447 -U postgres cabmate_test
+BUDGET_TEST_ADMIN_URL=postgres://postgres@127.0.0.1:55447/cabmate_test \
+  bun run test:db-budget
+pg_ctl -D "$dir" -m immediate -w stop && rm -rf "$dir"
 ```
 
 The opt-in test requires a loopback admin URL and creates a UUID-named database,

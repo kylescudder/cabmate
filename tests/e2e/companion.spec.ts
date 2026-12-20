@@ -1,17 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
+import { radioMode } from './support'
 
 const entry =
   'stream_data[]: "http://radio-max-audio.kylescudder.co.uk/radio/main|RadioMax|Gaming Music|EN|128|1"'
 
 test.beforeEach(async ({ request }) => {
-  const token = await readFile(
-    '.artifacts/companion-merge/control-token',
-    'utf8'
-  )
-  await request.get('http://127.0.0.1:8299/test-mode?mode=live', {
-    headers: { authorization: `Bearer ${token}` }
-  })
+  await radioMode(request, 'live')
   // Allow the real server's deliberately bounded failure/success cache to expire.
   await expect
     .poll(
@@ -66,13 +60,7 @@ test('station outage, retry recovery and empty state', async ({
   page,
   request
 }, testInfo) => {
-  const token = await readFile(
-    '.artifacts/companion-merge/control-token',
-    'utf8'
-  )
-  await request.get('http://127.0.0.1:8299/test-mode?mode=down', {
-    headers: { authorization: `Bearer ${token}` }
-  })
+  await radioMode(request, 'down')
   await page.goto('/radio')
   await expect(
     page.getByRole('heading', { name: 'RadioMax is taking a break.' })
@@ -84,16 +72,12 @@ test('station outage, retry recovery and empty state', async ({
     path: `.artifacts/companion-merge/${testInfo.project.name}-radio-unavailable.png`,
     fullPage: true
   })
-  await request.get('http://127.0.0.1:8299/test-mode?mode=live', {
-    headers: { authorization: `Bearer ${token}` }
-  })
+  await radioMode(request, 'live')
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(
     page.getByRole('heading', { name: 'max verstappen' })
   ).toBeVisible({ timeout: 15000 })
-  await request.get('http://127.0.0.1:8299/test-mode?mode=empty', {
-    headers: { authorization: `Bearer ${token}` }
-  })
+  await radioMode(request, 'empty')
   await expect(
     page.getByText('No stations on air just yet. Check back shortly.')
   ).toBeVisible({ timeout: 15000 })
