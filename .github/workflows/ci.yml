@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   check:
+    name: Check
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     services:
@@ -43,7 +44,7 @@ jobs:
       - run: bun run typecheck
 
   e2e:
-    name: E2E tests
+    name: E2E
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     services:
@@ -93,7 +94,7 @@ jobs:
             artifacts/e2e-ci/
 
   agent:
-    name: Agent process tests
+    name: E2E (agent)
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     services:
@@ -124,7 +125,7 @@ jobs:
       - run: bun run test:agent
 
   agent-windows:
-    name: Windows agent
+    name: Build (Windows agent)
     runs-on: windows-latest
     timeout-minutes: 15
     steps:

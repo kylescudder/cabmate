@@ -1,4 +1,4 @@
-name: Radio CI
+name: CI (radio)
 
 on:
   pull_request:
@@ -17,7 +17,7 @@ defaults:
 
 jobs:
   check:
-    name: Radio checks
+    name: Check (radio)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -62,7 +62,7 @@ jobs:
           python3 -B deploy/check-stream-proxy.py --public-edge
 
   e2e:
-    name: Radio browser tests
+    name: E2E (radio)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
